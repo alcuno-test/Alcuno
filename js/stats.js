@@ -208,7 +208,7 @@ function noterOrigineStats(){
 let teleCompteePartie = false;
 function noterPartieStats(enLigne, modes = {}){
   if (estPageTele) return;
-  if (jourStats() !== jourVisiteStats) noterVisiteStats(); // (appli restée ouverte depuis la veille : la visite du jour d'abord)
+  if (jourStats() !== jourVisiteStats) verifierVisiteStats(); // (appli restée ouverte depuis la veille : la visite du jour d'abord)
   compterStats(enLigne ? "partiesEnLigne" : "parties");
   compterStats(`heures/${String(new Date().getHours()).padStart(2, "0")}`);
   ["hot", "hard", "pj", "express"].forEach((m) => { if (modes[m]) compterStats("modes/" + m); });
@@ -249,9 +249,12 @@ function noterDefiStats(id, choix){
 
 // Carte dorée : partie où elle est cachée sur le plateau (« doreesEnJeu »), et quelqu'un qui la tire
 // (« doreesTirees »). Classique : ce téléphone ; en ligne : seulement l'hôte (sinon comptée par chaque
-// téléphone). Pas pendant une reprise ou un rattrapage (actions déjà comptées).
+// téléphone). Pas pendant une reprise ou un rattrapage (actions déjà comptées). En ligne, la manche
+// redémarrée pour une reprise (hôte revenu après un rechargement, remise à jour depuis le serveur) passe
+// par lancerPartie AVANT le rattrapage : c'est repriseEnCours qui le dit (avant la 9.96.93, la carte
+// dorée de la manche était comptée une deuxième fois).
 function noterDoreeStats(nom){
-  if (estPageTele || rattrapageEnCours || repriseClassiqueEnCours) return;
+  if (estPageTele || rattrapageEnCours || repriseClassiqueEnCours || (enLigneActif && repriseEnCours)) return;
   if (enLigneActif && !estHote) return;
   compterStats(nom);
 }
@@ -338,31 +341,56 @@ function majPresence(force = false){
 }
 
 // ===== Visites =====
-// Une visite : l'ouverture du jeu, mais aussi le retour dans l'appli après 30 min en arrière-plan, ou un autre jour. (Avant,
-// seulement au chargement de la page : une appli restée ouverte en mémoire depuis la veille comptait ses parties du jour
-// sans aucune visite ni aucun visiteur ce jour-là.) Une partie lancée un jour sans visite comptée en compte une aussi.
+// Une visite = une séance de jeu. Elle commence à l'ouverture du jeu ; une nouvelle commence au retour dans l'appli après
+// 30 min sans s'en servir (en arrière-plan ou fermée), ou un autre jour. Une partie lancée un jour sans visite comptée (appli
+// restée ouverte depuis la veille) en compte une aussi.
+// Un rechargement de la page en pleine séance (changement de thème ou de langue, mise à jour, profil…) ne compte PAS une
+// visite de plus : la dernière activité est gardée dans ce téléphone (CLE_ACTIVITE_STATS), rafraîchie chaque minute tant que
+// le jeu est affiché et quand il passe en arrière-plan. (Avant la 9.96.93, chaque chargement de la page comptait une visite.)
 const DUREE_NOUVELLE_VISITE = 30 * 60 * 1000;
-let jourVisiteStats = null; // jour de la dernière visite comptée sur ce téléphone
-let cacheDepuisStats = 0;   // depuis quand le jeu est en arrière-plan
-function noterVisiteStats(){
-  if (estPageTele) return;
-  jourVisiteStats = jourStats();
-  compterStats("visites");
+const CLE_ACTIVITE_STATS = "alcuno_activite_stats"; // { jour : jour de la visite en cours, t : dernière activité }
+const ACTIVITE_TOUTES_LES = 60 * 1000;
+let jourVisiteStats = null; // jour de la visite en cours sur ce téléphone
+let activiteStats = null;   // (la même chose en mémoire : stockage local refusé par le navigateur)
+
+function lireActiviteStats(){
+  try {
+    const a = JSON.parse(localStorage.getItem(CLE_ACTIVITE_STATS) || "null");
+    if (a && typeof a.jour === "string" && Number(a.t) > 0) return a;
+  } catch (e) {}
+  return activiteStats;
+}
+function noterActiviteStats(){
+  if (estPageTele || !jourVisiteStats) return;
+  activiteStats = { jour: jourVisiteStats, t: Date.now() };
+  try { localStorage.setItem(CLE_ACTIVITE_STATS, JSON.stringify(activiteStats)); } catch (e) {}
+}
+// Visite en cours qui continue (même jour, dernière activité il y a moins de 30 min), sinon nouvelle visite.
+// Renvoie vrai si une nouvelle visite a été comptée.
+function verifierVisiteStats(){
+  if (estPageTele) return false;
+  const jour = jourStats(), a = lireActiviteStats();
+  const continue_ = !!a && a.jour === jour && Date.now() - Number(a.t) < DUREE_NOUVELLE_VISITE;
+  jourVisiteStats = jour;
+  noterActiviteStats();
+  if (!continue_) compterStats("visites");
+  // (visiteur du jour : redit à chaque fois, sans risque de compter deux fois, au cas où l'écriture d'avant se serait perdue)
   if (!MODE_TEST) attendreFirebase(() => {
-    window.fbSet(refStats(`stats/jours/${jourStats()}/visiteurs/${idStats}`), true).catch(() => {});
+    window.fbSet(refStats(`stats/jours/${jour}/visiteurs/${idStats}`), true).catch(() => {});
   });
+  return !continue_;
 }
 document.addEventListener("visibilitychange", () => {
   if (estPageTele) return;
-  if (document.visibilityState === "hidden") { cacheDepuisStats = Date.now(); return; }
-  const longtemps = cacheDepuisStats && Date.now() - cacheDepuisStats >= DUREE_NOUVELLE_VISITE;
-  cacheDepuisStats = 0;
-  if (jourStats() !== jourVisiteStats || longtemps) { noterVisiteStats(); noterAppareilStats(); }
+  if (document.visibilityState === "hidden") { noterActiviteStats(); return; }
+  if (verifierVisiteStats()) noterAppareilStats();
 });
+window.addEventListener("pagehide", noterActiviteStats);
+setInterval(() => { if (document.visibilityState !== "hidden") noterActiviteStats(); }, ACTIVITE_TOUTES_LES);
 
 // ===== Au lancement =====
 if (!estPageTele) {
-  noterVisiteStats();
+  verifierVisiteStats();
   noterAppareilStats();
   const enAppli = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (enAppli) noterInstallationStats();

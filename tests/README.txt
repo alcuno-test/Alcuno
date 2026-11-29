@@ -82,6 +82,21 @@ Partie bloquée en ligne (3 minutes, Linux / macOS / Windows, vrai Firebase de l
   ses tours tout seul, marqué 🤖 partout. Il revient avec le code : « Un bot joue à ta place » → « Reprendre la main ». Vérifie
   aussi que les 3 téléphones finissent dans le même état. Résultat attendu : « TOUT EST OK ».
 
+Statistiques de bout en bout (3 minutes, Linux / macOS / Windows, vrai Firebase de l'appli TEST pour la partie en ligne)
+------------------------------------------------------------------------------------------------------------------------
+  node tests/test_stats_jeu.js
+  node tests/test_stats_jeu.js sans-en-ligne     (sans réseau : c'est ce que lance GitHub)
+
+  De vraies parties jouées dans le jeu, puis la page Alcuno Stats nourrie avec ce que le jeu a écrit. Les écritures de
+  statistiques vont dans une base simulée (rien n'arrive dans les vraies stats), l'heure des téléphones est réglée à la main.
+  Vérifie : une visite à l'ouverture, pas de visite de plus quand la page se recharge, ni au retour après 5 min, une
+  nouvelle après 31 min et le lendemain, une partie lancée après minuit l'appli ouverte (visite du nouveau jour) ; partie
+  finie (joueurs, durée, heure), carte dorée en jeu et tirée, mode hot, télé, partie reprise après un rechargement sans
+  rien compter deux fois ; en ligne : partie comptée une fois pour deux téléphones, carte dorée comptée par l'hôte seul,
+  même quand il recharge sa page et revient. Puis chaque chiffre de la page stats (Fréquentation, parties finies, modes,
+  heure de pointe, onglet Public) et chaque onglet à 390 et 320 px (rien ne dépasse, aucune erreur).
+  CAPTURES=dossier : captures de chaque onglet de la page stats.
+
 Spectateur en ligne (10 secondes, Linux / macOS / Windows)
 ----------------------------------------------------------
   node tests/test_spectateur.js

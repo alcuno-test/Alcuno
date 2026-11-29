@@ -26,6 +26,8 @@ jobs:
         run: node tests/test_demarrage.js
       - name: Lancer le test de la page de stats (bouton de réinitialisation)
         run: node tests/test_stats_reset.js
+      - name: Lancer le test des statistiques de bout en bout (parties jouées, puis chiffres de la page de stats)
+        run: node tests/test_stats_jeu.js sans-en-ligne
       - name: Lancer le test du spectateur (Regarder une partie en ligne)
         run: node tests/test_spectateur.js
       - name: Lancer le test du profil joueur (connexion Google simulée, sauvegarde de la progression)

@@ -655,7 +655,7 @@
   }
 
   // ----- Questions sur les stats : réponses sans IA aux questions courantes -----
-  // `resume` (construit par la page stats) : { aujourdhui:"AAAA-MM-JJ", jours:{ jour:{visites,installs,parties,partiesEnLigne} },
+  // `resume` (construit par la page stats) : { aujourdhui:"AAAA-MM-JJ", jours:{ jour:{visites,installs,parties,partiesEnLigne,visiteurs} },
   //   visiteurs:{aujourdhui,"7","30",tout}, os:{ios,android,ordi}, themes:{theme:n}, versions:{version:n},
   //   plantages:[{msg,fichier,n,n24,versions:{v:n}}] }
   const nbr = (n) => Number(n || 0).toLocaleString("fr-FR");
@@ -711,8 +711,8 @@
     }
     if (!question) return null;
     if (/visiteur|joueurs?\b|\bgens\b|personnes/.test(t) && !/partie/.test(t)) {
-      if (p.cle === "hier") return "Je n'ai pas le nombre de visiteurs différents pour hier seul : demande « aujourd'hui », « cette semaine » ou « ce mois ».";
-      const n = (resume.visiteurs || {})[p.cle];
+      // (hier : le nombre de visiteurs de ce jour-là, dans resume.jours)
+      const n = p.cle === "hier" ? Number(((resume.jours || {})[jourMoins(resume.aujourdhui, 1)] || {}).visiteurs || 0) : (resume.visiteurs || {})[p.cle];
       return n === undefined ? null : `Visiteurs différents ${p.texte} : ${nbr(n)}.`;
     }
     if (/install/.test(t)) { const n = sommeJours(resume, "installs", p); return `Installations ${p.texte} : ${nbr(n)}.`; }
