@@ -88,6 +88,9 @@
         #tableau tr:last-child td:nth-child(2){ border-radius: 0 0 8px 8px; }
         #tableau td:nth-child(3), table th:nth-child(3){ padding-left: 16px; }
         #tableau td:nth-child(3){ color: #9fc9dc; }
+        /* « dont en ligne » : détail de la ligne du dessus (en retrait, plus discret) */
+        #tableau tr.sousLigne td:first-child{ padding-left: 18px; font-size: .88em; opacity: .8; }
+        #tableau tr.sousLigne td{ font-size: .92em; }
         @media (max-width: 380px){ #tableau td:nth-child(2), table th:nth-child(2){ padding-left: 3px; padding-right: 3px; } #tableau td:nth-child(3), table th:nth-child(3){ padding-left: 8px; } td, th{ padding: 7px 2px; } td:first-child{ font-size: 14px; } td + td{ font-size: 14px; } th{ font-size: 9px; } }
         .barre{ display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 8px 0; }
         .nom{ width: 120px; color: var(--cyan-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2104,7 +2107,8 @@ Données (stats ; « jours » = les 45 derniers jours, « visiteurs » du jour =
                 const derniers7 = joursPasses(7);
                 const derniers30 = joursPasses(30);
                 const aujourdhui = derniers7[0], hier = derniers7[1];
-                const somme = (nom, liste) => liste.reduce((a, j) => a + Number((jours[j] || {})[nom] || 0), 0);
+                // (nom : un compteur, ou une liste de compteurs additionnés : « Parties lancées » = classiques + en ligne)
+                const somme = (nom, liste) => [].concat(nom).reduce((t, n) => t + liste.reduce((a, j) => a + Number((jours[j] || {})[n] || 0), 0), 0);
                 const visiteurs = (liste) => {
                     const ids = new Set();
                     liste.forEach((j) => Object.keys((jours[j] || {}).visiteurs || {}).forEach((id) => ids.add(id)));
@@ -2113,14 +2117,14 @@ Données (stats ; « jours » = les 45 derniers jours, « visiteurs » du jour =
                 const tous = Object.keys(jours);
                 const lignes = [
                     ["Visites", "visites"], ["Visiteurs", null], ["Installations", "installs"],
-                    ["Parties lancées", "parties"], ["Parties en ligne", "partiesEnLigne"],
+                    ["Parties lancées", ["parties", "partiesEnLigne"]], ["dont en ligne", "partiesEnLigne", "sousLigne"],
                     ["Carte dorée en jeu", "doreesEnJeu"], ["Carte dorée tirée", "doreesTirees"]
                 ];
-                document.getElementById("tableau").innerHTML = lignes.map(([titre, nom]) => {
+                document.getElementById("tableau").innerHTML = lignes.map(([titre, nom, classe]) => {
                     const v = nom
                         ? [somme(nom, [aujourdhui]), somme(nom, [hier]), somme(nom, derniers7), somme(nom, tous)]
                         : [visiteurs([aujourdhui]), visiteurs([hier]), visiteurs(derniers7), visiteurs(tous)];
-                    return `<tr><td>${titre}</td><td><b>${nombre(v[0])}</b></td><td>${nombre(v[1])}</td><td>${nombre(v[2])}</td><td>${nombre(v[3])}</td></tr>`;
+                    return `<tr${classe ? ` class="${classe}"` : ""}><td>${titre}</td><td><b>${nombre(v[0])}</b></td><td>${nombre(v[1])}</td><td>${nombre(v[2])}</td><td>${nombre(v[3])}</td></tr>`;
                 }).join("");
                 const chrono = derniers30.slice().reverse();
                 courbe(chrono.map((j) => Number((jours[j] || {}).visites || 0)), chrono[0]);

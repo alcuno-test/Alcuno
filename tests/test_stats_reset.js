@@ -282,6 +282,13 @@ export const signInWithPopup = async () => { utilisateur = { uid: "UID-TEST-123"
   const envoyer = async (texte) => { await page.fill("#pilTexte", texte); await page.click("#pilComprendre"); await page.waitForTimeout(250); };
   const dernier = () => page.evaluate(() => ({ bulle: [...document.querySelectorAll("#pilFil .bulle")].pop().textContent, liste: document.getElementById("pilProposeListe").textContent, propose: !document.getElementById("pilPropose").hidden }));
   await page.evaluate((auj) => { window.__arbre.stats = { jours: { [auj]: { visites: 10, parties: 4, partiesEnLigne: 2, visiteurs: { abcdefghij01: true, abcdefghij02: true } } }, appareils: { abcdefghij01: { os: "ios", vu: Date.now(), theme: "kawaii", version: "9.66.0" }, abcdefghij02: { os: "android", vu: Date.now(), theme: "kawaii", version: "9.65.1" } } }; window.__notifier(); }, jourDe(0));
+  // Fréquentation : « Parties lancées » = classiques + en ligne (4 + 2), puis « dont en ligne » (2) en retrait
+  await page.waitForTimeout(300);
+  const freq = await page.evaluate(() => [...document.querySelectorAll("#tableau tr")].map((tr) => ({ titre: tr.cells[0].textContent, auj: tr.cells[1].textContent, classe: tr.className })));
+  const lancees = freq.find((l) => l.titre === "Parties lancées"), dont = freq.find((l) => l.titre === "dont en ligne");
+  verifier(lancees && lancees.auj === "6" && dont && dont.auj === "2" && dont.classe === "sousLigne" && !freq.some((l) => l.titre === "Parties en ligne"),
+    `fréquentation : parties lancées = classiques + en ligne (${JSON.stringify(freq.filter((l) => /arties|en ligne/.test(l.titre)))})`);
+  if (process.env.CAPTURES) { await page.click("#ongletStats").catch(() => {}); await page.waitForTimeout(300); const t = await page.$("#tableau"); if (t) await t.screenshot({ path: require("path").join(process.env.CAPTURES, "frequentation.png") }); await page.click("#ongletPilotage").catch(() => {}); }
   await page.click("#pilEffacerFil");
   await envoyer("coupe la voix"); await page.click("#pilAppliquer"); await page.waitForTimeout(300);
   await envoyer("finalement non, remets-la"); const suiteNon = await dernier();

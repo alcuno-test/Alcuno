@@ -208,6 +208,7 @@ function noterOrigineStats(){
 let teleCompteePartie = false;
 function noterPartieStats(enLigne, modes = {}){
   if (estPageTele) return;
+  if (jourStats() !== jourVisiteStats) noterVisiteStats(); // (appli restée ouverte depuis la veille : la visite du jour d'abord)
   compterStats(enLigne ? "partiesEnLigne" : "parties");
   compterStats(`heures/${String(new Date().getHours()).padStart(2, "0")}`);
   ["hot", "hard", "pj", "express"].forEach((m) => { if (modes[m]) compterStats("modes/" + m); });
@@ -336,12 +337,32 @@ function majPresence(force = false){
   window.fbSet(ref, { etat, maj: window.fbServerTimestamp() }).catch(() => {});
 }
 
-// ===== Au lancement =====
-if (!estPageTele) {
+// ===== Visites =====
+// Une visite : l'ouverture du jeu, mais aussi le retour dans l'appli après 30 min en arrière-plan, ou un autre jour. (Avant,
+// seulement au chargement de la page : une appli restée ouverte en mémoire depuis la veille comptait ses parties du jour
+// sans aucune visite ni aucun visiteur ce jour-là.) Une partie lancée un jour sans visite comptée en compte une aussi.
+const DUREE_NOUVELLE_VISITE = 30 * 60 * 1000;
+let jourVisiteStats = null; // jour de la dernière visite comptée sur ce téléphone
+let cacheDepuisStats = 0;   // depuis quand le jeu est en arrière-plan
+function noterVisiteStats(){
+  if (estPageTele) return;
+  jourVisiteStats = jourStats();
   compterStats("visites");
   if (!MODE_TEST) attendreFirebase(() => {
     window.fbSet(refStats(`stats/jours/${jourStats()}/visiteurs/${idStats}`), true).catch(() => {});
   });
+}
+document.addEventListener("visibilitychange", () => {
+  if (estPageTele) return;
+  if (document.visibilityState === "hidden") { cacheDepuisStats = Date.now(); return; }
+  const longtemps = cacheDepuisStats && Date.now() - cacheDepuisStats >= DUREE_NOUVELLE_VISITE;
+  cacheDepuisStats = 0;
+  if (jourStats() !== jourVisiteStats || longtemps) { noterVisiteStats(); noterAppareilStats(); }
+});
+
+// ===== Au lancement =====
+if (!estPageTele) {
+  noterVisiteStats();
   noterAppareilStats();
   const enAppli = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (enAppli) noterInstallationStats();
